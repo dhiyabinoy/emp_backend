@@ -1,0 +1,115 @@
+import os
+import zipfile
+
+# Folder name
+folder_name = "employee-backend"
+
+# Files and their content
+files = {
+    "package.json": """{
+  "name": "employee-backend",
+  "version": "1.0.0",
+  "main": "app.js",
+  "type": "module",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "nodemon app.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "mongoose": "^7.6.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.0"
+  }
+}
+""",
+    ".env.example": "MONGO_URI=mongodb+srv://<username>:<password>@cluster.mongodb.net/employees\nPORT=5000\n",
+    "app.js": """import express from "express";
+import mongoose from "mongoose";
+import cors from "cors";
+import dotenv from "dotenv";
+import path from "path";
+import { fileURLToPath } from "url";
+
+dotenv.config();
+const app = express();
+app.use(express.json());
+app.use(cors());
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+mongoose
+  .connect(process.env.MONGO_URI, { useNewUrlParser: true, useUnifiedTopology: true })
+  .then(() => console.log("✅ MongoDB connected successfully"))
+  .catch((err) => console.error("❌ MongoDB connection failed:", err));
+
+const employeeSchema = new mongoose.Schema({
+  name: { type: String, required: true },
+  designation: { type: String, required: true },
+  location: { type: String, required: true },
+  salary: { type: Number, required: true },
+});
+
+const Employee = mongoose.model("Employee", employeeSchema);
+
+app.get("/api/employees", async (req, res) => {
+  try { const employees = await Employee.find(); res.json(employees); }
+  catch { res.status(500).json({ message: "Error retrieving employees" }); }
+});
+
+app.get("/api/employees/:id", async (req, res) => {
+  try { const emp = await Employee.findById(req.params.id);
+    if (!emp) return res.status(404).json({ message: "Employee not found" });
+    res.json(emp);
+  } catch { res.status(500).json({ message: "Error retrieving employee" }); }
+});
+
+app.post("/api/employees", async (req, res) => {
+  try { const newEmp = new Employee(req.body); const saved = await newEmp.save(); res.status(201).json(saved); }
+  catch { res.status(400).json({ message: "Error adding employee" }); }
+});
+
+app.put("/api/employees/:id", async (req, res) => {
+  try { const updated = await Employee.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    if (!updated) return res.status(404).json({ message: "Employee not found" });
+    res.json(updated);
+  } catch { res.status(400).json({ message: "Error updating employee" }); }
+});
+
+app.delete("/api/employees/:id", async (req, res) => {
+  try { const deleted = await Employee.findByIdAndDelete(req.params.id);
+    if (!deleted) return res.status(404).json({ message: "Employee not found" });
+    res.json({ message: "Employee deleted successfully" });
+  } catch { res.status(400).json({ message: "Error deleting employee" }); }
+});
+
+app.use(express.static(path.join(__dirname, "dist")));
+app.get("*", (req, res) => { res.sendFile(path.join(__dirname, "dist", "index.html")); });
+
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
+""",
+    "README.md": """# Employee Backend App
+
+Node.js + Express backend with MongoDB Atlas connection.  
+Place your frontend build in the /dist folder.
+
+## Setup
+1. `npm install`
+2. Create `.env` from `.env.example` and update MONGO_URI
+3. Place frontend files in `/dist`
+4. Run: `npm start` or `npm run dev`
+
+## API Endpoints
+- GET `/api/employees`
+- GET `/api/employees/:id`
+- POST `/api/employees`
+- PUT `/api/employees/:id`
+- DELETE `/api/employees/:id`
+"""
+}
+
